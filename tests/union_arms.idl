@@ -1,0 +1,43 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Chimera-NAS Project Contributors
+ * SPDX-License-Identifier: LGPL-2.1-only
+ *
+ * A union whose arms hold structs by value (as DSSETUP's
+ * DSROLER_PRIMARY_DOMAIN_INFORMATION does): the generated header must
+ * declare each arm struct before the union that embeds it, and a struct an
+ * arm struct embeds before that arm struct.  A struct holding the union by
+ * value must then find it declared once, ahead of itself.
+ */
+
+[ uuid(11112222-3333-4444-5555-666677778889), version(1.0) ]
+interface ua {
+    typedef struct {
+        uint32 lo;
+        uint32 hi;
+    } ua_Guid;
+
+    typedef struct {
+        uint32            role;
+        [string] wchar_t *name;
+        ua_Guid           guid;
+    } ua_Basic;
+
+    typedef struct {
+        uint32 a;
+        uint32 b;
+    } ua_Pair;
+
+    union ua_Info switch(uint32 level) {
+        case 1: ua_Basic basic;
+        case 2: ua_Pair  pair;
+    };
+
+    typedef struct {
+        uint32  tag;
+        ua_Info info;
+    } ua_Ctr;
+
+    [opnum(0)] uint32 ua_Get(
+        [in]  uint16    level,
+        [out] ua_Info **info);
+}

@@ -115,6 +115,7 @@ struct ndr_member {
 
 struct ndr_struct {
     char              *name;
+    int                emitted;               /* C declaration written or under way */
     int                has_conformant;        /* trailing conformant member */
     struct ndr_member *conformant_member;     /* the one, if any */
     struct ndr_member *members;
@@ -134,6 +135,7 @@ struct ndr_union_case {
 
 struct ndr_union {
     char                  *name;
+    int                    emitted;        /* C declaration written or under way */
     int                    encapsulated;   /* discriminant emitted inline */
     char                  *switch_type;    /* discriminant type name */
     struct ndr_union_case *cases;
