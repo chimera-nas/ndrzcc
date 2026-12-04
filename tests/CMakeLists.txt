@@ -49,3 +49,4 @@ set_tests_properties(ndrzcc/missing_source PROPERTIES WILL_FAIL TRUE)
 
 unit_test_ndrzcc(sid sid.idl sid.c)
 unit_test_ndrzcc(roundtrip roundtrip.idl roundtrip.c)
+unit_test_ndrzcc(union_arms union_arms.idl union_arms.c)

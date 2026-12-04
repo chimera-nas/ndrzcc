@@ -243,6 +243,94 @@ emit_field_decl(
     fprintf(f, ";\n");
 } /* emit_field_decl */
 
+static void emit_struct_decl(
+    struct ndr_struct *s);
+static void emit_union_decl(
+    struct ndr_union *u);
+
+/* Declare first the struct or union a member or arm of type `t` holds by
+* value: C needs it complete before the type that embeds it.  One reached
+* through a pointer only needs the tag, which C declares on first use. */
+static void
+emit_decl_dep(struct ndr_type *t)
+{
+    struct ndr_struct *s;
+    struct ndr_union  *u;
+
+    if (!t || t->nptr > 0) {
+        return;
+    }
+    NDR_FOREACH(s, g_structs)
+    {
+        if (!strcmp(s->name, t->name)) {
+            emit_struct_decl(s);
+            return;
+        }
+    }
+    NDR_FOREACH(u, g_unions)
+    {
+        if (!strcmp(u->name, t->name)) {
+            emit_union_decl(u);
+            return;
+        }
+    }
+} /* emit_decl_dep */
+
+static void
+emit_union_decl(struct ndr_union *u)
+{
+    struct ndr_union_case *uc;
+
+    if (u->emitted) {
+        return;
+    }
+    u->emitted = 1;
+
+    NDR_FOREACH(uc, u->cases)
+    {
+        if (!uc->voided) {
+            emit_decl_dep(uc->type);
+        }
+    }
+
+    fprintf(out_h, "struct %s {\n", u->name);
+    fprintf(out_h, "    uint32_t switch_value;\n");
+    fprintf(out_h, "    union {\n");
+    NDR_FOREACH(uc, u->cases)
+    {
+        if (uc->voided || !uc->type) {
+            continue;
+        }
+        fprintf(out_h, "    ");
+        emit_field_decl(out_h, uc->type, uc->name, 0);
+    }
+    fprintf(out_h, "    } u;\n");
+    fprintf(out_h, "};\n\n");
+} /* emit_union_decl */
+
+static void
+emit_struct_decl(struct ndr_struct *s)
+{
+    struct ndr_member *m;
+
+    if (s->emitted) {
+        return;
+    }
+    s->emitted = 1;
+
+    NDR_FOREACH(m, s->members)
+    {
+        emit_decl_dep(m->type);
+    }
+
+    fprintf(out_h, "struct %s {\n", s->name);
+    NDR_FOREACH(m, s->members)
+    {
+        emit_field_decl(out_h, m->type, m->name, 0);
+    }
+    fprintf(out_h, "};\n\n");
+} /* emit_struct_decl */
+
 static void
 emit_struct_decls(void)
 {
@@ -265,35 +353,17 @@ emit_struct_decls(void)
         fprintf(out_h, "\n");
     }
 
+    /* Unions, then structs, each after the types it embeds by value: a union
+     * arm may hold a struct (DSSETUP's DSROLER_PRIMARY_DOMAIN_INFORMATION),
+     * and a struct a union. */
     NDR_FOREACH(u, g_unions)
     {
-        struct ndr_union_case *uc;
-
-        fprintf(out_h, "struct %s {\n", u->name);
-        fprintf(out_h, "    uint32_t switch_value;\n");
-        fprintf(out_h, "    union {\n");
-        NDR_FOREACH(uc, u->cases)
-        {
-            if (uc->voided || !uc->type) {
-                continue;
-            }
-            fprintf(out_h, "    ");
-            emit_field_decl(out_h, uc->type, uc->name, 0);
-        }
-        fprintf(out_h, "    } u;\n");
-        fprintf(out_h, "};\n\n");
+        emit_union_decl(u);
     }
 
     NDR_FOREACH(s, g_structs)
     {
-        struct ndr_member *m;
-
-        fprintf(out_h, "struct %s {\n", s->name);
-        NDR_FOREACH(m, s->members)
-        {
-            emit_field_decl(out_h, m->type, m->name, 0);
-        }
-        fprintf(out_h, "};\n\n");
+        emit_struct_decl(s);
     }
 } /* emit_struct_decls */
 
@@ -309,7 +379,7 @@ emit_op_io_structs(void)
     NDR_FOREACH(op, g_iface->ops)
     {
         struct ndr_param *p;
-        int fields = 0;
+        int               fields = 0;
 
         fprintf(out_h, "struct %s_in {\n", op->name);
         NDR_FOREACH(p, op->params)
@@ -905,7 +975,7 @@ main(
 
     /* ----- source preamble ----- */
     {
-        const char *base = strrchr(argv[3], '/');
+        const char *base      = strrchr(argv[3], '/');
         const char *backslash = strrchr(argv[3], '\\');
         if (backslash && (!base || backslash > base)) {
             base = backslash;
