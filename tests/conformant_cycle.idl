@@ -1,0 +1,28 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Chimera-NAS Project Contributors
+ * SPDX-License-Identifier: LGPL-2.1-only
+ *
+ * A struct holding a conformant array of a type that embeds the struct
+ * itself by value.  The array is spelled without a `*` but generated as a
+ * pointer, which needs only the element's tag: the generated header must
+ * declare cc_Tree before cc_Node, not take the array for a by-value member
+ * of cc_Tree.  The shape exists to pin that ordering: MIDL would lay an
+ * unstarred conformant array out inline, not as a pointer.
+ */
+
+[ uuid(11112222-3333-4444-5555-66667777888a), version(1.0) ]
+interface cc {
+    typedef struct {
+        uint32                n;
+        [size_is(n)] cc_Node  kids[];
+    } cc_Tree;
+
+    typedef struct {
+        uint32  tag;
+        cc_Tree sub;
+    } cc_Node;
+
+    [opnum(0)] uint32 cc_Get(
+        [in]  uint32    level,
+        [out] cc_Tree **tree);
+}
